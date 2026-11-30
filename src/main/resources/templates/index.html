@@ -643,10 +643,86 @@ body::after {
     }
 }
 
+
+/* ===== TRẠNG THÁI CHƯA KẾT NỐI ESP32 ===== */
+.conn-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+    padding: 9px 14px;
+    color: #9b2c2c;
+    background: #ffe9e9;
+    border: 1px solid #f6caca;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.conn-banner[hidden] {
+    display: none;
+}
+
+.conn-dot {
+    width: 8px;
+    height: 8px;
+    flex: none;
+    border-radius: 50%;
+    background: #d64545;
+    animation: connPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes connPulse {
+    50% { opacity: .25; }
+}
+
+.status-text.offline {
+    color: #6b7c8f;
+    background: #e8edf2;
+}
+
+.device-status.offline .device-status-text {
+    color: #8798a9;
+}
+
+.device-status.offline .online-dot {
+    background: #a8b5c2;
+}
+
+.device-status.lost .device-status-text {
+    color: var(--both);
+}
+
+.device-status.lost .online-dot {
+    background: #d64545;
+}
+
+body.offline .water-value,
+body.offline .gauge-inner span {
+    color: #8798a9;
+}
+
+body.offline .gauge-dot {
+    display: none;
+}
+
+body.offline .card-icon {
+    color: #8798a9;
+    background: #e8edf2;
+}
+
+body.offline .card-icon.fill-icon svg .cut {
+    fill: #e8edf2;
+}
+
+body.offline .dashboard .card {
+    background: #fafbfc;
+}
+
 </style>
 </head>
 
-<body>
+<body class="offline">
 
 <header class="topbar">
     <div class="brand">
@@ -698,6 +774,11 @@ body::after {
 
 <main class="container">
 
+    <div class="conn-banner" id="connBanner" role="status">
+        <span class="conn-dot"></span>
+        <span>Chưa kết nối với ESP32 – hệ thống tạm dừng hoạt động</span>
+    </div>
+
     <!-- TỔNG QUAN -->
     <h2 class="section-title">Tổng quan hệ thống</h2>
 
@@ -707,14 +788,14 @@ body::after {
         <article class="card water-card">
             <div class="card-content">
                 <h3>MỰC NƯỚC HIỆN TẠI</h3>
-                <div class="water-value" id="waterValue">0%</div>
+                <div class="water-value" id="waterValue">--</div>
                 <p class="description">Mức nước so với ngưỡng tối đa</p>
             </div>
 
             <div class="gauge" id="waterGauge" style="--level: 0%;">
                 <span class="gauge-dot" id="gaugeDot"></span>
                 <div class="gauge-inner">
-                    <span id="gaugeValue">0%</span>
+                    <span id="gaugeValue">--</span>
                 </div>
             </div>
         </article>
@@ -723,8 +804,8 @@ body::after {
         <article class="card status-card">
             <div class="card-content">
                 <h3>TRẠNG THÁI NGẬP LỤT</h3>
-                <span class="status-text safe" id="floodStatus">AN TOÀN</span>
-                <p class="description">Chưa phát hiện nguy cơ ngập lụt</p>
+                <span class="status-text offline" id="floodStatus">KHÔNG CÓ DỮ LIỆU</span>
+                <p class="description" id="floodDesc">Chưa kết nối ESP32</p>
             </div>
 
             <div class="card-icon flood-icon fill-icon" aria-hidden="true">
@@ -739,8 +820,8 @@ body::after {
         <article class="card status-card">
             <div class="card-content">
                 <h3>TRẠNG THÁI SẠT LỞ</h3>
-                <span class="status-text safe" id="landslideStatus">AN TOÀN</span>
-                <p class="description">Độ nghiêng trong giới hạn cho phép</p>
+                <span class="status-text offline" id="landslideStatus">KHÔNG CÓ DỮ LIỆU</span>
+                <p class="description" id="landslideDesc">Chưa kết nối ESP32</p>
             </div>
 
             <div class="card-icon landslide-icon fill-icon" aria-hidden="true">
@@ -763,8 +844,8 @@ body::after {
         <article class="card device-card">
             <div class="card-content">
                 <h3>ESP32</h3>
-                <div class="device-status info">
-                    <span class="device-status-text">ĐANG HOẠT ĐỘNG</span>
+                <div class="device-status lost" id="espStatus">
+                    <span class="device-status-text">MẤT KẾT NỐI</span>
                     <span class="online-dot"></span>
                 </div>
                 <p class="description">Thiết bị giám sát trung tâm</p>
@@ -782,8 +863,8 @@ body::after {
         <article class="card device-card">
             <div class="card-content">
                 <h3>CẢM BIẾN MỰC NƯỚC</h3>
-                <div class="device-status">
-                    <span class="device-status-text">HOẠT ĐỘNG</span>
+                <div class="device-status offline" id="waterSensorStatus">
+                    <span class="device-status-text">KHÔNG HOẠT ĐỘNG</span>
                     <span class="online-dot"></span>
                 </div>
                 <p class="description">Cảm biến HC-SR04</p>
@@ -801,8 +882,8 @@ body::after {
         <article class="card device-card">
             <div class="card-content">
                 <h3>CẢM BIẾN GÓC NGHIÊNG</h3>
-                <div class="device-status">
-                    <span class="device-status-text">HOẠT ĐỘNG</span>
+                <div class="device-status offline" id="tiltSensorStatus">
+                    <span class="device-status-text">KHÔNG HOẠT ĐỘNG</span>
                     <span class="online-dot"></span>
                 </div>
                 <p class="description">Cảm biến MPU6050</p>
@@ -859,7 +940,7 @@ body::after {
                                 <path d="M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6Z"/>
                                 <path d="M3 13h5l1.5 2.5h5L16 13h5"/>
                             </svg>
-                            <span>Chưa có dữ liệu cảnh báo</span>
+                            <span>Chưa kết nối ESP32</span>
                         </td>
                     </tr>
                 </tbody>
@@ -894,49 +975,164 @@ body::after {
     updateClock();
     setInterval(updateClock, 1000);
 
-    // Cập nhật đồng hồ mực nước (percent: 0 - 100)
-    function setWaterLevel(percent) {
-        const p = Math.max(0, Math.min(100, Number(percent) || 0));
+    // ====== CẤU HÌNH KẾT NỐI ESP32 ======
+    const STATUS_URL = '/api/status';   // Server trả về { connected, waterLevel, status, ... }
+    const HISTORY_URL = '/api/history';
+    const STATUS_POLL_MS = 2000;
+    const HISTORY_POLL_MS = 5000;
+    const REQUEST_TIMEOUT_MS = 3000;
 
-        document.getElementById('waterValue').textContent = p + '%';
-        document.getElementById('gaugeValue').textContent = p + '%';
+    const $ = id => document.getElementById(id);
+    let isConnected = false;
 
-        // Vòng tròn chỉ chạy 78% chu vi (280 độ)
-        document.getElementById('waterGauge').style.setProperty('--level', (p * 0.78) + '%');
-        document.getElementById('gaugeDot').style.transform =
-            'rotate(' + (220 + p * 2.8) + 'deg)';
-    }
-
-    // Trạng thái rỗng dùng chung
     const EMPTY_ICON = `
         <svg class="empty-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6Z"/>
             <path d="M3 13h5l1.5 2.5h5L16 13h5"/>
         </svg>`;
 
-    // Tải lịch sử cảnh báo từ server
-    async function loadHistory() {
-        const tbody = document.getElementById('historyBody');
+    // ====== HÀM CẬP NHẬT GIAO DIỆN ======
+    // percent: 0-100, hoặc null khi không có dữ liệu
+    function setWaterLevel(percent) {
+        const hasData = percent !== null && percent !== undefined && !isNaN(percent);
+        const p = hasData ? Math.max(0, Math.min(100, Number(percent))) : 0;
+        const text = hasData ? Math.round(p) + '%' : '--';
+
+        $('waterValue').textContent = text;
+        $('gaugeValue').textContent = text;
+
+        // Vòng tròn chỉ chạy 78% chu vi (280 độ)
+        $('waterGauge').style.setProperty('--level', (p * 0.78) + '%');
+        $('gaugeDot').style.transform = 'rotate(' + (220 + p * 2.8) + 'deg)';
+    }
+
+    function setBadge(id, descId, cls, text, desc) {
+        $(id).className = 'status-text ' + cls;
+        $(id).textContent = text;
+        $(descId).textContent = desc;
+    }
+
+    function setDevice(id, cls, text) {
+        const box = $(id);
+        box.className = 'device-status ' + cls;
+        box.querySelector('.device-status-text').textContent = text;
+    }
+
+    function showHistoryMessage(message) {
+        $('historyBody').innerHTML = `
+            <tr>
+                <td colspan="3" class="history-empty">
+                    ${EMPTY_ICON}
+                    <span>${message}</span>
+                </td>
+            </tr>`;
+    }
+
+    // ====== KHI CHƯA KẾT NỐI ESP32: MỌI THỨ NGỪNG HOẠT ĐỘNG ======
+    function applyOffline() {
+        const changed = isConnected !== false || !document.body.classList.contains('offline');
+        isConnected = false;
+
+        document.body.classList.add('offline');
+        $('connBanner').hidden = false;
+
+        setWaterLevel(null);
+        setBadge('floodStatus', 'floodDesc', 'offline', 'KHÔNG CÓ DỮ LIỆU', 'Chưa kết nối ESP32');
+        setBadge('landslideStatus', 'landslideDesc', 'offline', 'KHÔNG CÓ DỮ LIỆU', 'Chưa kết nối ESP32');
+
+        setDevice('espStatus', 'lost', 'MẤT KẾT NỐI');
+        setDevice('waterSensorStatus', 'offline', 'KHÔNG HOẠT ĐỘNG');
+        setDevice('tiltSensorStatus', 'offline', 'KHÔNG HOẠT ĐỘNG');
+
+        if (changed) showHistoryMessage('Chưa kết nối ESP32');
+    }
+
+    // ====== KHI ĐÃ KẾT NỐI ESP32 ======
+    function applyOnline(data) {
+        const wasConnected = isConnected;
+        isConnected = true;
+
+        document.body.classList.remove('offline');
+        $('connBanner').hidden = true;
+
+        const waterOk = data.waterSensorOk !== false;
+        const tiltOk = data.tiltSensorOk !== false;
+        const status = String(data.status || 'SAFE').toUpperCase();
+
+        const flood = status === 'FLOOD' || status === 'BOTH';
+        const landslide = status === 'LANDSLIDE' || status === 'BOTH';
+
+        setWaterLevel(waterOk ? data.waterLevel : null);
+
+        if (waterOk) {
+            flood
+                ? setBadge('floodStatus', 'floodDesc', 'flood', 'NGẬP LỤT', 'Phát hiện nguy cơ ngập lụt')
+                : setBadge('floodStatus', 'floodDesc', 'safe', 'AN TOÀN', 'Chưa phát hiện nguy cơ ngập lụt');
+        } else {
+            setBadge('floodStatus', 'floodDesc', 'offline', 'KHÔNG CÓ DỮ LIỆU', 'Cảm biến mực nước không hoạt động');
+        }
+
+        if (tiltOk) {
+            landslide
+                ? setBadge('landslideStatus', 'landslideDesc', 'danger', 'SẠT LỞ', 'Độ nghiêng vượt giới hạn cho phép')
+                : setBadge('landslideStatus', 'landslideDesc', 'safe', 'AN TOÀN', 'Độ nghiêng trong giới hạn cho phép');
+        } else {
+            setBadge('landslideStatus', 'landslideDesc', 'offline', 'KHÔNG CÓ DỮ LIỆU', 'Cảm biến góc nghiêng không hoạt động');
+        }
+
+        setDevice('espStatus', 'info', 'ĐANG HOẠT ĐỘNG');
+        waterOk ? setDevice('waterSensorStatus', '', 'HOẠT ĐỘNG')
+                : setDevice('waterSensorStatus', 'offline', 'KHÔNG HOẠT ĐỘNG');
+        tiltOk ? setDevice('tiltSensorStatus', '', 'HOẠT ĐỘNG')
+               : setDevice('tiltSensorStatus', 'offline', 'KHÔNG HOẠT ĐỘNG');
+
+        if (!wasConnected) {
+            showHistoryMessage('Đang tải lịch sử cảnh báo...');
+            loadHistory();
+        }
+    }
+
+    // ====== HỎI SERVER TRẠNG THÁI ESP32 ======
+    async function pollStatus() {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
         try {
-            const response = { ok: true, json: async () => [] };
+            const response = await fetch(STATUS_URL, { cache: 'no-store', signal: controller.signal });
+            if (!response.ok) throw new Error('Server lỗi');
 
-            if (!response.ok) {
-                throw new Error('Không thể tải lịch sử');
+            const data = await response.json();
+
+            // Chỉ coi là kết nối khi server xác nhận ESP32 đang gửi dữ liệu
+            if (data && data.connected === true) {
+                applyOnline(data);
+            } else {
+                applyOffline();
             }
+        } catch (error) {
+            applyOffline();
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    // ====== LỊCH SỬ CẢNH BÁO (chỉ tải khi đã kết nối) ======
+    async function loadHistory() {
+        if (!isConnected) return;
+
+        const tbody = $('historyBody');
+
+        try {
+            const response = await fetch(HISTORY_URL, { cache: 'no-store' });
+            if (!response.ok) throw new Error('Không thể tải lịch sử');
 
             const history = await response.json();
+            if (!isConnected) return;   // mất kết nối trong lúc đang tải
+
             tbody.innerHTML = '';
 
             if (history.length === 0) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="3" class="history-empty">
-                            ${EMPTY_ICON}
-                            <span>Chưa có dữ liệu cảnh báo</span>
-                        </td>
-                    </tr>
-                `;
+                showHistoryMessage('Chưa có dữ liệu cảnh báo');
                 return;
             }
 
@@ -951,39 +1147,28 @@ body::after {
                 statusCell.textContent = event.status;
 
                 const messageCell = document.createElement('td');
-
                 const badge = document.createElement('span');
-                badge.className =
-                    'status-badge status-' +
-                    String(event.status).toLowerCase();
-
+                badge.className = 'status-badge status-' + String(event.status).toLowerCase();
                 badge.textContent = event.message;
-
                 messageCell.appendChild(badge);
 
                 row.appendChild(timeCell);
                 row.appendChild(statusCell);
                 row.appendChild(messageCell);
-
                 tbody.appendChild(row);
             });
 
         } catch (error) {
             console.error('Lỗi tải lịch sử:', error);
-
-            tbody.innerHTML = `
-                <tr>
-                    <td colspan="3" class="history-empty">
-                        ${EMPTY_ICON}
-                        <span>Chưa có dữ liệu cảnh báo</span>
-                    </td>
-                </tr>
-            `;
+            if (isConnected) showHistoryMessage('Không thể tải lịch sử cảnh báo');
         }
     }
 
-    loadHistory();
-    
+    // ====== CHẠY ======
+    applyOffline();            // mặc định: chưa kết nối
+    pollStatus();
+    setInterval(pollStatus, STATUS_POLL_MS);
+    setInterval(loadHistory, HISTORY_POLL_MS);
 </script>
 
 </body>
