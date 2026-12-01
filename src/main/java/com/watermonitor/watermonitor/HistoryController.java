@@ -1,4 +1,3 @@
-
 package com.watermonitor.watermonitor;
 
 import org.springframework.web.bind.annotation.*;
@@ -13,13 +12,39 @@ import java.util.List;
 @RequestMapping("/api")
 public class HistoryController {
 
+    // Quá 30 giây không nhận được gói nào từ ESP32 => coi là mất kết nối
+    // (ESP32 gửi heartbeat mỗi 10 giây)
+    private static final long CONNECTION_TIMEOUT_MS = 30_000;
+
     private final List<HistoryEvent> history = new ArrayList<>();
     private String lastStatus = "";
+
+    // Dữ liệu mới nhất từ ESP32
+    private long lastSeenMillis = 0;
+    private String currentStatus = "SAFE";
+    private double currentWaterLevel = 0;
+    private boolean waterSensorOk = true;
+    private boolean tiltSensorOk = true;
 
     private final DateTimeFormatter formatter =
             DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
 
-    public record StatusRequest(String status) {}
+    // ESP32 gửi: {"status":"SAFE","waterLevel":12.3,"waterSensorOk":true,"tiltSensorOk":true}
+    public record StatusRequest(
+            String status,
+            Double waterLevel,
+            Boolean waterSensorOk,
+            Boolean tiltSensorOk
+    ) {}
+
+    // Trang web nhận từ GET /api/status
+    public record StatusResponse(
+            boolean connected,
+            String status,
+            double waterLevel,
+            boolean waterSensorOk,
+            boolean tiltSensorOk
+    ) {}
 
     public record HistoryEvent(
             String time,
@@ -44,6 +69,14 @@ public class HistoryController {
             return "Unknown status";
         }
 
+        // Cập nhật dữ liệu mới nhất + thời điểm nhận (heartbeat)
+        lastSeenMillis = System.currentTimeMillis();
+        currentStatus = status;
+        currentWaterLevel = request.waterLevel() != null ? request.waterLevel() : 0;
+        waterSensorOk = request.waterSensorOk() == null || request.waterSensorOk();
+        tiltSensorOk = request.tiltSensorOk() == null || request.tiltSensorOk();
+
+        // Chỉ ghi lịch sử khi trạng thái thay đổi
         if (!status.equals(lastStatus)) {
 
             String message = switch (status) {
@@ -68,6 +101,21 @@ public class HistoryController {
         }
 
         return "OK";
+    }
+
+    // Trang web gọi mỗi 2 giây
+    @GetMapping("/status")
+    public synchronized StatusResponse getStatus() {
+        boolean connected = lastSeenMillis > 0
+                && System.currentTimeMillis() - lastSeenMillis < CONNECTION_TIMEOUT_MS;
+
+        return new StatusResponse(
+                connected,
+                currentStatus,
+                currentWaterLevel,
+                waterSensorOk,
+                tiltSensorOk
+        );
     }
 
     @GetMapping("/history")
